@@ -6,6 +6,7 @@ import ru.vsu.cs.uvarovdp.ex.BusinessRuleException;
 import ru.vsu.cs.uvarovdp.ex.BusinessRuleType;
 import ru.vsu.cs.uvarovdp.ex.NotFoundException;
 import ru.vsu.cs.uvarovdp.ex.ValidationException;
+import ru.vsu.cs.uvarovdp.ex.ConcurrentUpdateException;
 import ru.vsu.cs.uvarovdp.repository.BookRepository;
 import ru.vsu.cs.uvarovdp.service.LibraryService;
 import ru.vsu.cs.uvarovdp.util.IsbnValidator;
@@ -39,6 +40,9 @@ public class LibraryServiceImpl implements LibraryService {
     @Override
     public Book editBook(UUID bookId, BookData data) {
         Book book = getBookOrThrow(bookId);
+        if (data.expectedVersion() != null && data.expectedVersion() != book.getVersion()) {
+            throw new ConcurrentUpdateException();
+        }
         checkIsbnAvailable(data.isbn(), bookId);
         String normalizedIsbn = isbnValidator.normalize(data.isbn());
 

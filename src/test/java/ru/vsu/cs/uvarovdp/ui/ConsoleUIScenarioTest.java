@@ -279,14 +279,14 @@ class ConsoleUIScenarioTest {
         String outputNoChange = run(noChangeService, "edit", "1", "", "", "", "", "exit");
         assertTrue(outputNoChange.contains("Книга обновлена"));
         verify(noChangeService).editBook(bloch.getId(), new BookData("Java. Эффективное программирование", "Джошуа Блох",
-                "9785699661084", List.of("Java")));
+                "9785699661084", List.of("Java"), bloch.getVersion()));
         assertNoStackTrace(outputNoChange);
 
         LibraryService titleService = createServiceWithDemoData();
         String outputChangeTitle = run(titleService, "edit", "1", "", "Java 21. Новые горизонты", "", "", "exit");
         assertTrue(outputChangeTitle.contains("Книга обновлена"));
         verify(titleService).editBook(bloch.getId(), new BookData("Java 21. Новые горизонты", "Джошуа Блох",
-                "9785699661084", List.of("Java")));
+                "9785699661084", List.of("Java"), bloch.getVersion()));
         assertNoStackTrace(outputChangeTitle);
 
         LibraryService isbnService = createServiceWithDemoData();
@@ -307,7 +307,7 @@ class ConsoleUIScenarioTest {
         assertTrue(outputIsbnCheck.contains("Ошибка: Книга с ISBN 9785446109609 уже есть в каталоге"));
         assertTrue(outputIsbnCheck.contains("Книга обновлена"));
         verify(isbnService).editBook(bloch.getId(), new BookData("Java. Эффективное программирование", "Джошуа Блох",
-                "978-5-699-66108-4", List.of("Java")));
+                "978-5-699-66108-4", List.of("Java"), bloch.getVersion()));
         assertNoStackTrace(outputIsbnCheck);
     }
 

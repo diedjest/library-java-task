@@ -3,6 +3,7 @@ package ru.vsu.cs.uvarovdp.ui.command.impl;
 import ru.vsu.cs.uvarovdp.dto.BookData;
 import ru.vsu.cs.uvarovdp.entity.Book;
 import ru.vsu.cs.uvarovdp.ex.AppException;
+import ru.vsu.cs.uvarovdp.ex.ConcurrentUpdateException;
 import ru.vsu.cs.uvarovdp.service.LibraryService;
 import ru.vsu.cs.uvarovdp.ui.command.BookInputReader;
 import ru.vsu.cs.uvarovdp.ui.command.BookTablePrinter;
@@ -57,7 +58,8 @@ public class EditBookCommand implements Command {
     }
 
     private void editUntilFinished(UUID bookId, Book current) {
-        BookData data = new BookData(current.getTitle(), current.getAuthor(), current.getIsbn(), current.getGenres());
+        BookData data = new BookData(current.getTitle(), current.getAuthor(), current.getIsbn(),
+                current.getGenres(), current.getVersion());
 
         boolean finished = false;
         while (!finished) {
@@ -71,13 +73,16 @@ public class EditBookCommand implements Command {
         String title = input.readWithDefault("Новое название [" + defaults.title() + "]: ", defaults.title());
         String isbn = reader.readIsbnForEdit(defaults.isbn(), bookId);
         List<String> genres = reader.readGenres(defaults.genres());
-        return new BookData(title, author, isbn, genres);
+        return new BookData(title, author, isbn, genres, defaults.expectedVersion());
     }
 
     private boolean trySave(UUID bookId, BookData data) {
         try {
             service.editBook(bookId, data);
             ConsoleOutput.printWithGap("Книга обновлена");
+            return true;
+        } catch (ConcurrentUpdateException e) {
+            ConsoleOutput.printWithGap(e.getMessage());
             return true;
         } catch (AppException e) {
             System.out.println("✗ Ошибка: " + e.getMessage());

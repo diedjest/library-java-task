@@ -36,6 +36,17 @@ import static org.mockito.Mockito.when;
 class LibraryServiceImplTest {
 
     @Test
+    void shouldRejectFormBasedOnAnOlderVersion() {
+        Book book = storedBook();
+        book.setVersion(2);
+        BookData stale = new BookData("Old form", book.getAuthor(), book.getIsbn(), book.getGenres(), 1L);
+        assertThrows(ru.vsu.cs.uvarovdp.ex.ConcurrentUpdateException.class,
+                () -> service.editBook(book.getId(), stale));
+        assertEquals("Чистый код", book.getTitle());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
     void shouldRejectDeleteWhenBookDisappearsAfterLookup() {
         Book book = storedBook();
         when(repository.deleteById(book.getId())).thenReturn(false);
