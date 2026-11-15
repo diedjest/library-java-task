@@ -2,6 +2,7 @@ package ru.vsu.cs.uvarovdp.repository.impl;
 
 import ru.vsu.cs.uvarovdp.entity.Book;
 import ru.vsu.cs.uvarovdp.entity.BookStatus;
+import ru.vsu.cs.uvarovdp.db.SqlExceptionTranslator;
 import ru.vsu.cs.uvarovdp.ex.RepositoryException;
 import ru.vsu.cs.uvarovdp.repository.BookRepository;
 import ru.vsu.cs.uvarovdp.util.BookComparators;
@@ -56,38 +57,53 @@ public class JdbcBookRepository implements BookRepository {
     @Override
     public void save(Book entity) {
         Objects.requireNonNull(entity, "Книга не может быть null");
+        runInTransaction(connection -> {
+            upsertBook(connection, entity);
+            replaceGenres(connection, entity);
+        });
+    }
+
+    private void runInTransaction(TransactionWork work) {
         try (Connection connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
             try {
-                upsertBook(connection, entity);
-                replaceGenres(connection, entity);
+                work.execute(connection);
                 connection.commit();
             } catch (SQLException | RuntimeException e) {
-                connection.rollback();
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackFailure) {
+                    e.addSuppressed(rollbackFailure);
+                }
                 throw e;
             }
         } catch (SQLException e) {
-            throw new RepositoryException("Не удалось сохранить книгу: " + e.getMessage(), e);
+            throw SqlExceptionTranslator.translate("Не удалось сохранить книгу", e);
         }
     }
 
-    @Override
-    public void delete(Book entity) {
-        Objects.requireNonNull(entity, "Книга не может быть null");
-        deleteById(entity.getId());
+    @FunctionalInterface
+    private interface TransactionWork {
+        void execute(Connection connection) throws SQLException;
     }
 
     @Override
-    public void deleteById(UUID id) {
+    public boolean delete(Book entity) {
+        Objects.requireNonNull(entity, "Книга не может быть null");
+        return deleteById(entity.getId());
+    }
+
+    @Override
+    public boolean deleteById(UUID id) {
         if (id == null) {
-            return;
+            return false;
         }
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(DELETE_BOOK)) {
             statement.setObject(1, id);
-            statement.executeUpdate();
+            return statement.executeUpdate() > 0;
         } catch (SQLException e) {
-            throw new RepositoryException("Не удалось удалить книгу: " + e.getMessage(), e);
+            throw SqlExceptionTranslator.translate("Не удалось удалить книгу", e);
         }
     }
 

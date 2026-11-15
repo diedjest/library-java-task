@@ -12,6 +12,8 @@ import ru.vsu.cs.uvarovdp.db.DatabaseMigrator;
 import ru.vsu.cs.uvarovdp.entity.Book;
 import ru.vsu.cs.uvarovdp.entity.BookStatus;
 import ru.vsu.cs.uvarovdp.ex.RepositoryException;
+import ru.vsu.cs.uvarovdp.ex.BusinessRuleException;
+import ru.vsu.cs.uvarovdp.ex.BusinessRuleType;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
@@ -33,6 +35,30 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("Тестирование JdbcBookRepository на PostgreSQL")
 class JdbcBookRepositoryIntegrationTest {
 
+    @Test
+    void shouldReportDeletionResult() {
+        Book book = book("Title", "Author", "9785041166410", "Genre");
+        repository.save(book);
+        assertTrue(repository.delete(book));
+        assertFalse(repository.delete(book));
+        assertFalse(repository.deleteById(null));
+    }
+
+    @Test
+    void shouldTranslateBorrowerConstraintAndRollback() {
+        Book book = book("Title", "Author", "9785041166410", "Genre");
+        repository.save(book);
+        Book invalid = org.mockito.Mockito.spy(book);
+        org.mockito.Mockito.doReturn(BookStatus.BORROWED).when(invalid).getStatus();
+        var failure = assertThrows(ru.vsu.cs.uvarovdp.ex.ValidationException.class,
+                () -> repository.save(invalid));
+        assertTrue(failure.getMessage().contains("читателя"));
+        assertTrue(failure.getCause() instanceof SQLException);
+        Book stored = repository.findById(book.getId()).orElseThrow();
+        assertEquals(BookStatus.AVAILABLE, stored.getStatus());
+        assertEquals(List.of("Genre"), stored.getGenres());
+    }
+
     @Container
     private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16");
 
@@ -47,7 +73,7 @@ class JdbcBookRepositoryIntegrationTest {
         source.setUser(POSTGRES.getUsername());
         source.setPassword(POSTGRES.getPassword());
         dataSource = source;
-        new DatabaseMigrator(dataSource).migrate();
+        new DatabaseMigrator(dataSource, "db/changelog/db.changelog-master.yaml").migrate();
     }
 
     @BeforeEach
@@ -69,13 +95,13 @@ class JdbcBookRepositoryIntegrationTest {
     }
 
     @Test
-    @DisplayName("save с занятым ISBN бросает RepositoryException и не сохраняет жанры")
+    @DisplayName("save с занятым ISBN бросает BusinessRuleException и не сохраняет жанры")
     void shouldRejectDuplicateIsbnAndKeepOriginalBook() {
         Book original = book("Война и мир", "Лев Толстой", "9785041166410", "Роман");
         repository.save(original);
 
         Book duplicate = book("Другая книга", "Другой автор", "9785041166410", "Драма");
-        assertThrows(RepositoryException.class, () -> repository.save(duplicate));
+        assertEquals(BusinessRuleType.DUPLICATE_ISBN, assertThrows(BusinessRuleException.class, () -> repository.save(duplicate)).getType());
 
         assertTrue(repository.findById(duplicate.getId()).isEmpty());
         assertEquals(1, repository.findAll().size());

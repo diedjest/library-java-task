@@ -34,6 +34,26 @@ import static org.mockito.Mockito.when;
 @DisplayName("Тестирование JdbcBookRepository на моках JDBC")
 class JdbcBookRepositoryTest {
 
+    @Test
+    void shouldReportWhetherDeleteAffectedARow() throws SQLException {
+        when(statement.executeUpdate()).thenReturn(1, 0);
+        assertTrue(repository.delete(newBook()));
+        assertEquals(false, repository.deleteById(UUID.randomUUID()));
+        assertEquals(false, repository.deleteById(null));
+    }
+
+    @Test
+    void shouldKeepOriginalFailureWhenRollbackFails() throws SQLException {
+        SQLException original = new SQLException("batch failed");
+        SQLException rollback = new SQLException("rollback failed");
+        when(statement.executeBatch()).thenThrow(original);
+        org.mockito.Mockito.doThrow(rollback).when(connection).rollback();
+        RepositoryException exception = assertThrows(RepositoryException.class, () -> repository.save(newBook()));
+        assertSame(original, exception.getCause());
+        assertSame(rollback, original.getSuppressed()[0]);
+        verify(connection).close();
+    }
+
     private DataSource dataSource;
     private Connection connection;
     private PreparedStatement statement;

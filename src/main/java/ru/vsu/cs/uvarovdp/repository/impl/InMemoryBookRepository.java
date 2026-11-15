@@ -24,17 +24,17 @@ public class InMemoryBookRepository implements BookRepository {
     }
 
     @Override
-    public void delete(Book entity) {
+    public boolean delete(Book entity) {
         Objects.requireNonNull(entity, "Книга не может быть null");
-        deleteById(entity.getId());
+        return deleteById(entity.getId());
     }
 
     @Override
-    public void deleteById(UUID id) {
+    public boolean deleteById(UUID id) {
         if (id == null) {
-            return;
+            return false;
         }
-        storage.remove(id);
+        return storage.remove(id) != null;
     }
 
     @Override

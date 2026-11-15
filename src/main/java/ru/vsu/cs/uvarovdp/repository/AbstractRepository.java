@@ -9,9 +9,11 @@ public interface AbstractRepository<E extends AbstractEntity<ID>, ID> {
 
     void save(E entity);
 
-    void delete(E entity);
+    /** Returns true if the entity existed and was deleted. */
+    boolean delete(E entity);
 
-    void deleteById(ID id);
+    /** Returns false for a missing or null identifier. */
+    boolean deleteById(ID id);
 
     Optional<E> findById(ID id);
 

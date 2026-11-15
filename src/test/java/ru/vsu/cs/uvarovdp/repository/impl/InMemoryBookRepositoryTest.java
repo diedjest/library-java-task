@@ -22,6 +22,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("Тестирование репозитория InMemoryBookRepository")
 class InMemoryBookRepositoryTest {
 
+    @Test
+    void shouldReportDeletionResult() {
+        InMemoryBookRepository repository = new InMemoryBookRepository();
+        Book book = new Book("Title", "Author", "9785041166410", List.of("Genre"));
+        repository.save(book);
+        assertTrue(repository.delete(book));
+        assertEquals(false, repository.delete(book));
+        assertEquals(false, repository.deleteById(null));
+    }
+
     private InMemoryBookRepository repository;
 
     @BeforeEach
