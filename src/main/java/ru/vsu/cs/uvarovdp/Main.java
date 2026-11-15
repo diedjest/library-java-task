@@ -18,8 +18,7 @@ public class Main {
         DataSource dataSource;
         try {
             dataSource = DataSourceFactory.create(configReader.readDatabaseConfig());
-            DataSource migrationSource = DataSourceFactory.create(configReader.readMigrationConfig());
-            new DatabaseMigrator(migrationSource, configReader.readChangelog()).migrate();
+            new DatabaseMigrator(dataSource, configReader.readChangelog()).migrate();
         } catch (RepositoryException | IllegalArgumentException e) {
             System.err.println(e.getMessage());
             System.exit(1);

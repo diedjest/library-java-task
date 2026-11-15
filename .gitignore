@@ -43,4 +43,3 @@ build/
 # Local Docker credentials
 .env
 .env.*
-!.env.example
