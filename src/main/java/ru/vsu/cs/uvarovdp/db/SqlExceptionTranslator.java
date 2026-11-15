@@ -28,6 +28,12 @@ public final class SqlExceptionTranslator {
                     if ("ck_books_borrower".equals(constraint)) {
                         return withCause(new ValidationException("Статус книги не соответствует данным читателя"), failure);
                     }
+                    if (constraint != null && (constraint.startsWith("ck_book_") || constraint.startsWith("ck_genre_"))) {
+                        return withCause(new ValidationException("Данные книги или жанров нарушают правила каталога"), failure);
+                    }
+                }
+                if ("23505".equals(error.getSQLState()) && "uq_book_genres_name".equals(constraint)) {
+                    return withCause(new ValidationException("Жанры не должны повторяться"), failure);
                 }
             }
         }

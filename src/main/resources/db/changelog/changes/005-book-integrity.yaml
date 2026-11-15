@@ -1,0 +1,22 @@
+databaseChangeLog:
+  - changeSet:
+      id: 005-book-integrity
+      author: uvarovdp
+      changes:
+        - sqlFile:
+            path: 005-book-integrity.sql
+            relativeToChangelogFile: true
+            splitStatements: false
+      rollback:
+        - sql:
+            sql: >
+              DROP TRIGGER check_book_genres_on_books ON books;
+              DROP TRIGGER check_book_genres_on_genres ON book_genres;
+              DROP TRIGGER lock_genre_parent ON book_genres;
+              DROP FUNCTION check_book_has_genres();
+              DROP FUNCTION lock_genre_parent();
+              DROP INDEX uq_book_genres_name;
+              ALTER TABLE book_genres DROP CONSTRAINT ck_genre_name, DROP CONSTRAINT ck_genre_position;
+              ALTER TABLE books DROP CONSTRAINT ck_book_title, DROP CONSTRAINT ck_book_author,
+                DROP CONSTRAINT ck_book_isbn, DROP CONSTRAINT ck_book_borrower_nonblank,
+                DROP CONSTRAINT ck_book_version;

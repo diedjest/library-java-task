@@ -28,6 +28,63 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class DatabaseMigratorIntegrationTest {
 
     @Test
+    void shouldUpgradeExistingCatalogueWithoutLosingData() throws SQLException {
+        execute("CREATE SCHEMA upgrade_test");
+        PGSimpleDataSource upgrade = new PGSimpleDataSource();
+        upgrade.setUrl(POSTGRES.getJdbcUrl());
+        upgrade.setUser(POSTGRES.getUsername());
+        upgrade.setPassword(POSTGRES.getPassword());
+        upgrade.setCurrentSchema("upgrade_test");
+        try {
+            new DatabaseMigrator(upgrade, "db/legacy-changelog.yaml").migrate();
+            new DatabaseMigrator(upgrade, "db/changelog/db.changelog-master.yaml").migrate();
+            JdbcBookRepository repository = new JdbcBookRepository(upgrade);
+            assertEquals(4, repository.findAll().size());
+            Book book = repository.findAll().getFirst();
+            assertEquals(0, book.getVersion());
+            book.setTitle("Upgraded title");
+            repository.save(book);
+            assertEquals(1, repository.findById(book.getId()).orElseThrow().getVersion());
+        } finally {
+            execute("DROP SCHEMA upgrade_test CASCADE");
+        }
+    }
+
+    @Test
+    void shouldRejectEmptyAndWhitespaceBookFields() {
+        for (String assignment : List.of("title = ' '", "author = E'\\t'", "isbn = ''",
+                "status = 'BORROWED', borrower_name = E'\\n'")) {
+            assertThrows(SQLException.class, () -> execute("UPDATE books SET " + assignment
+                    + " WHERE id = '0b1f6a54-6f3c-4e5b-9d57-1f0f3c9a0001'"));
+        }
+    }
+
+    @Test
+    void shouldRejectInvalidGenresAndDeletingLastGenre() throws SQLException {
+        Book book = new Book("Title", "Author", "4444444444", List.of("Genre"));
+        JdbcBookRepository repository = new JdbcBookRepository(dataSource);
+        repository.save(book);
+        try {
+            String id = book.getId().toString();
+            for (String values : List.of("1, ' '", "-1, 'Other'", "3, 'Other'", "1, ' GENRE '")) {
+                assertThrows(SQLException.class, () -> execute("INSERT INTO book_genres VALUES ('" + id + "', " + values + ")"));
+            }
+            assertThrows(SQLException.class, () -> execute("DELETE FROM book_genres WHERE book_id = '" + id + "'"));
+            assertEquals(List.of("Genre"), repository.findById(book.getId()).orElseThrow().getGenres());
+        } finally {
+            repository.delete(book);
+        }
+    }
+
+    @Test
+    void shouldRejectBookWithoutGenresAtCommit() {
+        assertThrows(SQLException.class, () -> execute("""
+                INSERT INTO books (id, title, author, isbn, status, created_at, updated_at)
+                VALUES (gen_random_uuid(), 'T', 'A', '4444444444', 'AVAILABLE', now(), now())
+                """));
+    }
+
+    @Test
     void shouldUseExplicitChangelogPath() throws SQLException {
         new DatabaseMigrator(dataSource, "db/custom-changelog.yaml").migrate();
         try (Connection connection = dataSource.getConnection();
@@ -76,9 +133,9 @@ class DatabaseMigratorIntegrationTest {
     }
 
     @Test
-    @DisplayName("Применяются все три changeset'а")
+    @DisplayName("Применяются все changeset'ы")
     void shouldApplyAllChangeSets() throws SQLException {
-        assertEquals(3, count("SELECT count(*) FROM databasechangelog"));
+        assertEquals(5, count("SELECT count(*) FROM databasechangelog"));
     }
 
     @Test
@@ -87,7 +144,7 @@ class DatabaseMigratorIntegrationTest {
         new DatabaseMigrator(dataSource, "db/changelog/db.changelog-master.yaml").migrate();
         new DatabaseMigrator(dataSource, "db/changelog/db.changelog-master.yaml").migrate();
 
-        assertEquals(3, count("SELECT count(*) FROM databasechangelog"));
+        assertEquals(5, count("SELECT count(*) FROM databasechangelog"));
         assertEquals(4, count("SELECT count(*) FROM books"));
     }
 
@@ -160,14 +217,10 @@ class DatabaseMigratorIntegrationTest {
     @Test
     @DisplayName("Удаление книги каскадно удаляет её жанры")
     void shouldCascadeDeleteGenres() throws SQLException {
-        execute("""
-                INSERT INTO books (id, title, author, isbn, status, created_at, updated_at)
-                VALUES ('0b1f6a54-6f3c-4e5b-9d57-1f0f3c9a0099', 'T', 'A', '4444444444', 'AVAILABLE', now(), now())
-                """);
-        execute("INSERT INTO book_genres (book_id, position, genre) VALUES ('0b1f6a54-6f3c-4e5b-9d57-1f0f3c9a0099', 0, 'X')");
-
-        execute("DELETE FROM books WHERE id = '0b1f6a54-6f3c-4e5b-9d57-1f0f3c9a0099'");
-
-        assertEquals(0, count("SELECT count(*) FROM book_genres WHERE book_id = '0b1f6a54-6f3c-4e5b-9d57-1f0f3c9a0099'"));
+        JdbcBookRepository repository = new JdbcBookRepository(dataSource);
+        Book book = new Book("Title", "Author", "4444444444", List.of("Genre"));
+        repository.save(book);
+        repository.delete(book);
+        assertEquals(0, count("SELECT count(*) FROM book_genres WHERE book_id = '" + book.getId() + "'"));
     }
 }

@@ -39,6 +39,7 @@ class LibraryServiceImplTest {
     void shouldRejectDeleteWhenBookDisappearsAfterLookup() {
         Book book = storedBook();
         when(repository.deleteById(book.getId())).thenReturn(false);
+        when(repository.findById(book.getId())).thenReturn(java.util.Optional.of(book), java.util.Optional.empty());
         assertThrows(NotFoundException.class, () -> service.deleteBook(book.getId()));
     }
 

@@ -4,6 +4,8 @@ import ru.vsu.cs.uvarovdp.entity.Book;
 import ru.vsu.cs.uvarovdp.entity.BookStatus;
 import ru.vsu.cs.uvarovdp.db.SqlExceptionTranslator;
 import ru.vsu.cs.uvarovdp.ex.RepositoryException;
+import ru.vsu.cs.uvarovdp.ex.ConcurrentUpdateException;
+import ru.vsu.cs.uvarovdp.validator.BookValidator;
 import ru.vsu.cs.uvarovdp.repository.BookRepository;
 import ru.vsu.cs.uvarovdp.util.BookComparators;
 import ru.vsu.cs.uvarovdp.util.StringUtils;
@@ -27,26 +29,24 @@ import java.util.UUID;
 public class JdbcBookRepository implements BookRepository {
 
     private static final String SELECT_BOOKS = """
-            SELECT b.id, b.title, b.author, b.isbn, b.status, b.borrower_name, b.created_at, b.updated_at, g.genre
+            SELECT b.id, b.title, b.author, b.isbn, b.status, b.borrower_name, b.created_at, b.updated_at, b.version, g.genre
             FROM books b
             LEFT JOIN book_genres g ON g.book_id = b.id
             """;
     private static final String ORDER_BY_GENRE_POSITION = " ORDER BY g.position";
 
-    private static final String UPSERT_BOOK = """
+    private static final String INSERT_BOOK = """
             INSERT INTO books (id, title, author, isbn, status, borrower_name, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT (id) DO UPDATE SET
-                title = EXCLUDED.title,
-                author = EXCLUDED.author,
-                isbn = EXCLUDED.isbn,
-                status = EXCLUDED.status,
-                borrower_name = EXCLUDED.borrower_name,
-                updated_at = EXCLUDED.updated_at
+            """;
+    private static final String UPDATE_BOOK = """
+            UPDATE books SET title = ?, author = ?, isbn = ?, status = ?, borrower_name = ?,
+                updated_at = ?, version = version + 1
+            WHERE id = ? AND version = ?
             """;
     private static final String DELETE_GENRES = "DELETE FROM book_genres WHERE book_id = ?";
     private static final String INSERT_GENRE = "INSERT INTO book_genres (book_id, position, genre) VALUES (?, ?, ?)";
-    private static final String DELETE_BOOK = "DELETE FROM books WHERE id = ?";
+    private static final String DELETE_BOOK = "DELETE FROM books WHERE id = ? AND status = 'AVAILABLE'";
 
     private final DataSource dataSource;
 
@@ -57,10 +57,18 @@ public class JdbcBookRepository implements BookRepository {
     @Override
     public void save(Book entity) {
         Objects.requireNonNull(entity, "Книга не может быть null");
+        BookValidator.validateAndNormalize(entity.getTitle(), entity.getAuthor(), entity.getIsbn(), entity.getGenres());
+        BookValidator.validateBorrower(entity.getStatus(), entity.getBorrowerName());
+        long version = entity.getVersion();
         runInTransaction(connection -> {
-            upsertBook(connection, entity);
+            if (version < 0) {
+                insertBook(connection, entity);
+            } else {
+                updateBook(connection, entity, version);
+            }
             replaceGenres(connection, entity);
         });
+        entity.setVersion(version + 1);
     }
 
     private void runInTransaction(TransactionWork work) {
@@ -143,8 +151,8 @@ public class JdbcBookRepository implements BookRepository {
         return books.stream().sorted(BookComparators.BY_AUTHOR_THEN_TITLE).toList();
     }
 
-    private static void upsertBook(Connection connection, Book book) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(UPSERT_BOOK)) {
+    private static void insertBook(Connection connection, Book book) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(INSERT_BOOK)) {
             statement.setObject(1, book.getId());
             statement.setString(2, book.getTitle());
             statement.setString(3, book.getAuthor());
@@ -154,6 +162,22 @@ public class JdbcBookRepository implements BookRepository {
             statement.setObject(7, book.getCreatedAt());
             statement.setObject(8, book.getUpdatedAt());
             statement.executeUpdate();
+        }
+    }
+
+    private static void updateBook(Connection connection, Book book, long version) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(UPDATE_BOOK)) {
+            statement.setString(1, book.getTitle());
+            statement.setString(2, book.getAuthor());
+            statement.setString(3, book.getIsbn());
+            statement.setString(4, book.getStatus().name());
+            statement.setString(5, book.getBorrowerName());
+            statement.setObject(6, book.getUpdatedAt());
+            statement.setObject(7, book.getId());
+            statement.setLong(8, version);
+            if (statement.executeUpdate() != 1) {
+                throw new ConcurrentUpdateException();
+            }
         }
     }
 
@@ -214,7 +238,8 @@ public class JdbcBookRepository implements BookRepository {
                     BookStatus.valueOf(resultSet.getString("status")),
                     resultSet.getString("borrower_name"),
                     resultSet.getObject("created_at", LocalDateTime.class),
-                    resultSet.getObject("updated_at", LocalDateTime.class)
+                    resultSet.getObject("updated_at", LocalDateTime.class),
+                    resultSet.getLong("version")
             );
         } catch (SQLException e) {
             throw new RepositoryException("Не удалось прочитать книгу: " + e.getMessage(), e);
@@ -229,10 +254,13 @@ public class JdbcBookRepository implements BookRepository {
             BookStatus status,
             String borrowerName,
             LocalDateTime createdAt,
-            LocalDateTime updatedAt
+            LocalDateTime updatedAt,
+            long version
     ) {
         Book toBook(List<String> genres) {
-            return new Book(id, title, author, isbn, genres, status, borrowerName, createdAt, updatedAt);
+            Book book = new Book(id, title, author, isbn, genres, status, borrowerName, createdAt, updatedAt);
+            book.setVersion(version);
+            return book;
         }
     }
 }

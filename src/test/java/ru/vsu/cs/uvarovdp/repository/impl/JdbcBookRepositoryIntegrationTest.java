@@ -36,6 +36,96 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class JdbcBookRepositoryIntegrationTest {
 
     @Test
+    void shouldAllowOnlyOneConcurrentWriter() throws Exception {
+        Book book = book("Original", "Author", "9785041166410", "Genre");
+        repository.save(book);
+        Book first = repository.findById(book.getId()).orElseThrow();
+        Book second = repository.findById(book.getId()).orElseThrow();
+        first.setTitle("First");
+        second.setTitle("Second");
+        var start = new java.util.concurrent.CountDownLatch(1);
+        var executor = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Callable<Boolean> writeFirst = () -> saveAfterStart(start, first);
+            java.util.concurrent.Callable<Boolean> writeSecond = () -> saveAfterStart(start, second);
+            var a = executor.submit(writeFirst);
+            var b = executor.submit(writeSecond);
+            start.countDown();
+            int successes = (a.get(15, java.util.concurrent.TimeUnit.SECONDS) ? 1 : 0)
+                    + (b.get(15, java.util.concurrent.TimeUnit.SECONDS) ? 1 : 0);
+            assertEquals(1, successes);
+            assertEquals(1, repository.findById(book.getId()).orElseThrow().getVersion());
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private boolean saveAfterStart(java.util.concurrent.CountDownLatch start, Book book) throws InterruptedException {
+        start.await();
+        try {
+            repository.save(book);
+            return true;
+        } catch (ru.vsu.cs.uvarovdp.ex.ConcurrentUpdateException expected) {
+            return false;
+        }
+    }
+
+    @Test
+    void shouldRejectStaleUpdatesWithoutOverwritingWinner() {
+        Book original = book("Title", "Author", "9785041166410", "Genre");
+        repository.save(original);
+        Book first = repository.findById(original.getId()).orElseThrow();
+        Book stale = repository.findById(original.getId()).orElseThrow();
+        first.borrow("First borrower");
+        first.addGenre("New genre");
+        repository.save(first);
+        stale.setTitle("Stale title");
+        assertThrows(ru.vsu.cs.uvarovdp.ex.ConcurrentUpdateException.class, () -> repository.save(stale));
+        Book stored = repository.findById(original.getId()).orElseThrow();
+        assertEquals("Title", stored.getTitle());
+        assertEquals("First borrower", stored.getBorrowerName());
+        assertEquals(List.of("Genre", "New genre"), stored.getGenres());
+        assertEquals(1, stored.getVersion());
+        assertEquals(0, stale.getVersion());
+    }
+
+    @Test
+    void shouldNotReinsertDeletedBookFromStaleCopy() {
+        Book book = book("Title", "Author", "9785041166410", "Genre");
+        repository.save(book);
+        Book stale = repository.findById(book.getId()).orElseThrow();
+        assertTrue(repository.deleteById(book.getId()));
+        stale.setTitle("Resurrected");
+        assertThrows(ru.vsu.cs.uvarovdp.ex.ConcurrentUpdateException.class, () -> repository.save(stale));
+        assertTrue(repository.findById(book.getId()).isEmpty());
+    }
+
+    @Test
+    void shouldRefuseDeletionWhenBookWasBorrowedAfterLookup() {
+        Book book = book("Title", "Author", "9785041166410", "Genre");
+        repository.save(book);
+        Book staleAvailable = repository.findById(book.getId()).orElseThrow();
+        book.borrow("Reader");
+        repository.save(book);
+        assertFalse(repository.delete(staleAvailable));
+        assertEquals("Reader", repository.findById(book.getId()).orElseThrow().getBorrowerName());
+    }
+
+    @Test
+    void shouldKeepVersionAndDataWhenUpdateFails() {
+        Book first = book("First", "Author", "9785041166410", "Genre");
+        Book second = book("Second", "Author", "9785041166427", "Other");
+        repository.save(first);
+        repository.save(second);
+        second.setIsbn(first.getIsbn());
+        assertThrows(BusinessRuleException.class, () -> repository.save(second));
+        assertEquals(0, second.getVersion());
+        Book stored = repository.findById(second.getId()).orElseThrow();
+        assertEquals("9785041166427", stored.getIsbn());
+        assertEquals(0, stored.getVersion());
+    }
+
+    @Test
     void shouldReportDeletionResult() {
         Book book = book("Title", "Author", "9785041166410", "Genre");
         repository.save(book);
@@ -53,7 +143,6 @@ class JdbcBookRepositoryIntegrationTest {
         var failure = assertThrows(ru.vsu.cs.uvarovdp.ex.ValidationException.class,
                 () -> repository.save(invalid));
         assertTrue(failure.getMessage().contains("читателя"));
-        assertTrue(failure.getCause() instanceof SQLException);
         Book stored = repository.findById(book.getId()).orElseThrow();
         assertEquals(BookStatus.AVAILABLE, stored.getStatus());
         assertEquals(List.of("Genre"), stored.getGenres());

@@ -91,7 +91,7 @@ class JdbcBookRepositoryTest {
     }
 
     @Test
-    @DisplayName("save выполняет upsert книги и замену жанров в одной транзакции")
+    @DisplayName("save вставляет книгу и жанры в одной транзакции")
     void shouldSaveBookAndGenresInSingleTransaction() throws SQLException {
         Book book = newBook();
 
@@ -108,7 +108,7 @@ class JdbcBookRepositoryTest {
 
     @Test
     @DisplayName("save передаёт в запрос статус и имя читателя выданной книги")
-    void shouldPassStatusAndBorrowerToUpsert() throws SQLException {
+    void shouldPassStatusAndBorrowerToInsert() throws SQLException {
         Book book = newBook();
         book.borrow("Алексей Смирнов");
 
@@ -257,6 +257,7 @@ class JdbcBookRepositoryTest {
         when(resultSet.getString("author")).thenReturn("Лев Толстой");
         when(resultSet.getString("isbn")).thenReturn("9785041166410");
         when(resultSet.getString("status")).thenReturn("BORROWED");
+        when(resultSet.getLong("version")).thenReturn(7L);
         when(resultSet.getString("borrower_name")).thenReturn("Алексей Смирнов");
         when(resultSet.getObject("created_at", LocalDateTime.class)).thenReturn(created);
         when(resultSet.getObject("updated_at", LocalDateTime.class)).thenReturn(updated);
@@ -267,6 +268,7 @@ class JdbcBookRepositoryTest {
         assertEquals(1, books.size());
         Book book = books.get(0);
         assertEquals(id, book.getId());
+        assertEquals(7, book.getVersion());
         assertEquals("Война и мир", book.getTitle());
         assertEquals(BookStatus.BORROWED, book.getStatus());
         assertEquals("Алексей Смирнов", book.getBorrowerName());

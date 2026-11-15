@@ -59,6 +59,9 @@ public class LibraryServiceImpl implements LibraryService {
             throw new BusinessRuleException(BusinessRuleType.DELETE_BORROWED_BOOK, "Нельзя удалить выданную книгу");
         }
         if (!bookRepository.deleteById(bookId)) {
+            if (bookRepository.findById(bookId).isPresent()) {
+                throw new BusinessRuleException(BusinessRuleType.DELETE_BORROWED_BOOK, "Нельзя удалить выданную книгу");
+            }
             throw new NotFoundException("Книга с ID " + bookId + " не найдена");
         }
     }

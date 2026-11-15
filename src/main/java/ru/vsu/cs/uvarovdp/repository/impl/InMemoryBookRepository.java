@@ -34,7 +34,8 @@ public class InMemoryBookRepository implements BookRepository {
         if (id == null) {
             return false;
         }
-        return storage.remove(id) != null;
+        Book book = storage.get(id);
+        return book != null && book.isAvailable() && storage.remove(id) != null;
     }
 
     @Override

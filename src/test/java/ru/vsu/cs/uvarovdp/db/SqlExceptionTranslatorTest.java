@@ -27,13 +27,22 @@ class SqlExceptionTranslatorTest {
 
     @Test
     void shouldTranslateBothCheckConstraints() {
-        for (String constraint : new String[]{"ck_books_status", "ck_books_borrower"}) {
+        for (String constraint : new String[]{"ck_books_status", "ck_books_borrower",
+                "ck_book_has_genres", "ck_book_title", "ck_genre_position"}) {
             SQLException cause = constraintError("23514", constraint);
             AppException error = SqlExceptionTranslator.translate("save", cause);
             assertInstanceOf(ValidationException.class, error);
             assertSame(cause, error.getCause());
             assertFalse(error.getMessage().contains("constraint failed"));
         }
+    }
+
+    @Test
+    void shouldTranslateDuplicateGenre() {
+        SQLException cause = constraintError("23505", "uq_book_genres_name");
+        AppException error = SqlExceptionTranslator.translate("save", cause);
+        assertInstanceOf(ValidationException.class, error);
+        assertSame(cause, error.getCause());
     }
 
     @Test
