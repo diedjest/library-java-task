@@ -99,4 +99,26 @@
             </plugin>
         </plugins>
     </build>
+    <profiles>
+        <profile>
+            <id>db-integration</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <properties>
+                                <!-- Disable only the Docker skip condition; container lifecycle callbacks
+                                     still execute and fail when Docker cannot start the database. -->
+                                <configurationParameters>
+                                    junit.jupiter.conditions.deactivate=org.testcontainers.junit.jupiter.TestcontainersExtension
+                                </configurationParameters>
+                            </properties>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
