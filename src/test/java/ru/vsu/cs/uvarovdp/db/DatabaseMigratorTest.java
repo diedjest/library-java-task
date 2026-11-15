@@ -19,9 +19,16 @@ import static org.mockito.Mockito.when;
 class DatabaseMigratorTest {
 
     @Test
+    void shouldRejectMissingChangelog() {
+        DataSource source = mock(DataSource.class);
+        assertThrows(NullPointerException.class, () -> new DatabaseMigrator(source, null));
+        assertThrows(IllegalArgumentException.class, () -> new DatabaseMigrator(source, "  "));
+    }
+
+    @Test
     @DisplayName("Конструктор отклоняет null вместо DataSource")
     void shouldRejectNullDataSource() {
-        assertThrows(NullPointerException.class, () -> new DatabaseMigrator(null));
+        assertThrows(NullPointerException.class, () -> new DatabaseMigrator(null, "db/changelog/db.changelog-master.yaml"));
     }
 
     @Test
@@ -32,7 +39,7 @@ class DatabaseMigratorTest {
         when(dataSource.getConnection()).thenThrow(failure);
 
         RepositoryException exception = assertThrows(RepositoryException.class,
-                () -> new DatabaseMigrator(dataSource).migrate());
+                () -> new DatabaseMigrator(dataSource, "db/changelog/db.changelog-master.yaml").migrate());
 
         assertSame(failure, exception.getCause());
         assertTrue(exception.getMessage().startsWith("Не удалось применить миграции базы данных"));
@@ -47,7 +54,7 @@ class DatabaseMigratorTest {
         when(dataSource.getConnection()).thenReturn(connection);
         when(connection.getMetaData()).thenThrow(new SQLException("broken metadata"));
 
-        assertThrows(RepositoryException.class, () -> new DatabaseMigrator(dataSource).migrate());
+        assertThrows(RepositoryException.class, () -> new DatabaseMigrator(dataSource, "db/changelog/db.changelog-master.yaml").migrate());
 
         verify(connection).close();
     }

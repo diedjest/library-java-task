@@ -20,11 +20,29 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @Testcontainers(disabledWithoutDocker = true)
 @DisplayName("Тестирование миграций Liquibase на PostgreSQL")
 class DatabaseMigratorIntegrationTest {
+
+    @Test
+    void shouldUseExplicitChangelogPath() throws SQLException {
+        new DatabaseMigrator(dataSource, "db/custom-changelog.yaml").migrate();
+        try (Connection connection = dataSource.getConnection();
+             Statement statement = connection.createStatement();
+             var rows = statement.executeQuery("SELECT count(*) FROM custom_migration_probe")) {
+            assertTrue(rows.next());
+            assertEquals(0, rows.getInt(1));
+        } finally {
+            try (Connection connection = dataSource.getConnection();
+                 Statement statement = connection.createStatement()) {
+                statement.execute("DROP TABLE IF EXISTS custom_migration_probe");
+                statement.execute("DELETE FROM databasechangelog WHERE id = 'custom-changelog-test'");
+            }
+        }
+    }
 
     @Container
     private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16");
@@ -38,7 +56,7 @@ class DatabaseMigratorIntegrationTest {
         source.setUser(POSTGRES.getUsername());
         source.setPassword(POSTGRES.getPassword());
         dataSource = source;
-        new DatabaseMigrator(dataSource).migrate();
+        new DatabaseMigrator(dataSource, "db/changelog/db.changelog-master.yaml").migrate();
     }
 
     private int count(String sql) throws SQLException {
@@ -66,8 +84,8 @@ class DatabaseMigratorIntegrationTest {
     @Test
     @DisplayName("Повторный запуск миграций ничего не меняет")
     void shouldBeIdempotent() throws SQLException {
-        new DatabaseMigrator(dataSource).migrate();
-        new DatabaseMigrator(dataSource).migrate();
+        new DatabaseMigrator(dataSource, "db/changelog/db.changelog-master.yaml").migrate();
+        new DatabaseMigrator(dataSource, "db/changelog/db.changelog-master.yaml").migrate();
 
         assertEquals(3, count("SELECT count(*) FROM databasechangelog"));
         assertEquals(4, count("SELECT count(*) FROM books"));

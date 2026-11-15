@@ -13,19 +13,23 @@ import java.util.Objects;
 
 public class DatabaseMigrator {
 
-    static final String CHANGELOG = "db/changelog/db.changelog-master.yaml";
+    private final String changelog;
 
     private final DataSource dataSource;
 
-    public DatabaseMigrator(DataSource dataSource) {
+    public DatabaseMigrator(DataSource dataSource, String changelog) {
         this.dataSource = Objects.requireNonNull(dataSource, "DataSource не может быть null");
+        this.changelog = Objects.requireNonNull(changelog, "Changelog cannot be null");
+        if (changelog.isBlank()) {
+            throw new IllegalArgumentException("Changelog cannot be blank");
+        }
     }
 
     public void migrate() {
         try (Connection connection = dataSource.getConnection()) {
             Database database = DatabaseFactory.getInstance()
                     .findCorrectDatabaseImplementation(new JdbcConnection(connection));
-            try (Liquibase liquibase = new Liquibase(CHANGELOG, new ClassLoaderResourceAccessor(), database)) {
+            try (Liquibase liquibase = new Liquibase(changelog, new ClassLoaderResourceAccessor(), database)) {
                 liquibase.update();
             }
         } catch (Exception e) {
