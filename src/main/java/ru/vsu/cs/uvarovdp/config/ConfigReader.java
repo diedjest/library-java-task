@@ -14,9 +14,25 @@ public final class ConfigReader {
     public DatabaseConfig readDatabaseConfig() {
         return new DatabaseConfig(
                 valueOrDefault("DB_URL", "jdbc:postgresql://localhost:5432/library"),
-                valueOrDefault("DB_USER", "library"),
-                valueOrDefault("DB_PASSWORD", "library")
+                valueOrDefault("DB_USER", "library_app"),
+                required("DB_PASSWORD")
         );
+    }
+
+    public DatabaseConfig readMigrationConfig() {
+        return new DatabaseConfig(
+                valueOrDefault("DB_URL", "jdbc:postgresql://localhost:5432/library"),
+                valueOrDefault("DB_MIGRATION_USER", "library_migrator"),
+                required("DB_MIGRATION_PASSWORD")
+        );
+    }
+
+    private String required(String name) {
+        String value = environment.get(name);
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("Set environment variable " + name);
+        }
+        return value;
     }
 
     public String readChangelog() {

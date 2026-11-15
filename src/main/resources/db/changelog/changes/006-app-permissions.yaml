@@ -1,0 +1,23 @@
+databaseChangeLog:
+  - changeSet:
+      id: 006-app-permissions
+      author: uvarovdp
+      changes:
+        - sql:
+            splitStatements: false
+            sql: |
+              DO $$ BEGIN
+                  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'library_app') THEN
+                      GRANT SELECT, INSERT, UPDATE, DELETE ON books, book_genres TO library_app;
+                      REVOKE ALL ON databasechangelog, databasechangeloglock FROM library_app;
+                  END IF;
+              END $$;
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              DO $$ BEGIN
+                  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'library_app') THEN
+                      REVOKE SELECT, INSERT, UPDATE, DELETE ON books, book_genres FROM library_app;
+                  END IF;
+              END $$;

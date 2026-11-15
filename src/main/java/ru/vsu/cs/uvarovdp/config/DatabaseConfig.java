@@ -10,4 +10,8 @@ public record DatabaseConfig(String url, String user, String password) {
         Objects.requireNonNull(password, "Пароль базы данных не может быть null");
     }
 
+    @Override
+    public String toString() {
+        return "DatabaseConfig[url=" + url + ", user=" + user + ", password=<redacted>]";
+    }
 }

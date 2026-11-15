@@ -15,12 +15,15 @@ public class Main {
 
     public static void main(String[] args) {
         ConfigReader configReader = new ConfigReader(System.getenv());
-        DataSource dataSource = DataSourceFactory.create(configReader.readDatabaseConfig());
+        DataSource dataSource;
         try {
-            new DatabaseMigrator(dataSource, configReader.readChangelog()).migrate();
-        } catch (RepositoryException e) {
+            dataSource = DataSourceFactory.create(configReader.readDatabaseConfig());
+            DataSource migrationSource = DataSourceFactory.create(configReader.readMigrationConfig());
+            new DatabaseMigrator(migrationSource, configReader.readChangelog()).migrate();
+        } catch (RepositoryException | IllegalArgumentException e) {
             System.err.println(e.getMessage());
             System.exit(1);
+            return;
         }
 
         LibraryService libraryService = LibraryServiceFactory.createJdbcService(dataSource);

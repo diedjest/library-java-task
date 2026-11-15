@@ -39,3 +39,8 @@ build/
 .mvn
 
 *.zip
+
+# Local Docker credentials
+.env
+.env.*
+!.env.example

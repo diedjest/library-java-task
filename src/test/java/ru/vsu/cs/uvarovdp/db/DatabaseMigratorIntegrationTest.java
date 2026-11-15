@@ -135,7 +135,7 @@ class DatabaseMigratorIntegrationTest {
     @Test
     @DisplayName("Применяются все changeset'ы")
     void shouldApplyAllChangeSets() throws SQLException {
-        assertEquals(5, count("SELECT count(*) FROM databasechangelog"));
+        assertEquals(6, count("SELECT count(*) FROM databasechangelog"));
     }
 
     @Test
@@ -144,7 +144,7 @@ class DatabaseMigratorIntegrationTest {
         new DatabaseMigrator(dataSource, "db/changelog/db.changelog-master.yaml").migrate();
         new DatabaseMigrator(dataSource, "db/changelog/db.changelog-master.yaml").migrate();
 
-        assertEquals(5, count("SELECT count(*) FROM databasechangelog"));
+        assertEquals(6, count("SELECT count(*) FROM databasechangelog"));
         assertEquals(4, count("SELECT count(*) FROM books"));
     }
 

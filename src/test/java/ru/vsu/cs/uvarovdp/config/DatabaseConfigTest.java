@@ -22,11 +22,11 @@ class DatabaseConfigTest {
     @Test
     @DisplayName("Без переменных окружения используются значения по умолчанию")
     void shouldUseDefaultsWhenEnvironmentIsEmpty() {
-        DatabaseConfig config = new ConfigReader(Map.of()).readDatabaseConfig();
+        DatabaseConfig config = new ConfigReader(Map.of("DB_PASSWORD", "test-password")).readDatabaseConfig();
 
         assertEquals("jdbc:postgresql://localhost:5432/library", config.url());
-        assertEquals("library", config.user());
-        assertEquals("library", config.password());
+        assertEquals("library_app", config.user());
+        assertEquals("test-password", config.password());
     }
 
     @Test
@@ -46,10 +46,10 @@ class DatabaseConfigTest {
     @Test
     @DisplayName("Пустые переменные окружения заменяются значениями по умолчанию")
     void shouldFallBackToDefaultsForBlankValues() {
-        DatabaseConfig config = new ConfigReader(Map.of("DB_URL", "  ", "DB_USER", "")).readDatabaseConfig();
+        DatabaseConfig config = new ConfigReader(Map.of("DB_URL", "  ", "DB_USER", "", "DB_PASSWORD", "test")).readDatabaseConfig();
 
         assertEquals("jdbc:postgresql://localhost:5432/library", config.url());
-        assertEquals("library", config.user());
+        assertEquals("library_app", config.user());
     }
 
     @Test
@@ -58,5 +58,19 @@ class DatabaseConfigTest {
         assertThrows(NullPointerException.class, () -> new DatabaseConfig(null, "user", "password"));
         assertThrows(NullPointerException.class, () -> new DatabaseConfig("url", null, "password"));
         assertThrows(NullPointerException.class, () -> new DatabaseConfig("url", "user", null));
+    }
+
+    @Test
+    void shouldRequirePasswordsAndSeparateMigrationCredentials() {
+        assertThrows(IllegalArgumentException.class, () -> new ConfigReader(Map.of()).readDatabaseConfig());
+        assertThrows(IllegalArgumentException.class,
+                () -> new ConfigReader(Map.of("DB_PASSWORD", " ")).readDatabaseConfig());
+        assertThrows(IllegalArgumentException.class,
+                () -> new ConfigReader(Map.of("DB_PASSWORD", "runtime")).readMigrationConfig());
+        ConfigReader reader = new ConfigReader(Map.of("DB_PASSWORD", "runtime", "DB_MIGRATION_PASSWORD", "migration"));
+        assertEquals("runtime", reader.readDatabaseConfig().password());
+        assertEquals("migration", reader.readMigrationConfig().password());
+        assertEquals("library_migrator", reader.readMigrationConfig().user());
+        org.junit.jupiter.api.Assertions.assertFalse(reader.readDatabaseConfig().toString().contains("runtime"));
     }
 }
