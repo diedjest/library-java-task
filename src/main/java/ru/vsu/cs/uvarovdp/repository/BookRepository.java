@@ -8,7 +8,6 @@ import java.util.UUID;
 
 public interface BookRepository extends AbstractRepository<Book, UUID> {
 
-    /** Deletes only an available book; false means missing or currently borrowed. */
     @Override
     boolean deleteById(UUID id);
 
