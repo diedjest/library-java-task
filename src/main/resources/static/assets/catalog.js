@@ -33,7 +33,6 @@ let catalogError = null;
 let notificationTimer;
 
 const dialogs = createBookDialogs((message) => {
-    inventory = null;
     if (message) {
         notify(message);
     }
@@ -143,7 +142,7 @@ async function loadCatalog() {
     catalogError = null;
     renderCatalog();
     try {
-        const fullCatalogue = inventory ?? libraryApi.list(null, controller.signal);
+        const fullCatalogue = libraryApi.list(null, controller.signal);
         const searchResults = search ? libraryApi.list(search, controller.signal) : fullCatalogue;
         const [allBooks, visibleBooks] = await Promise.all([fullCatalogue, searchResults]);
         if (!controller.signal.aborted) {
@@ -168,7 +167,7 @@ function selectStatus(status) {
     for (const button of navButtons) {
         button.setAttribute("aria-pressed", String(button.dataset.filter === status));
     }
-    renderCatalog();
+    void loadCatalog();
 }
 
 function updateClearButton() {
