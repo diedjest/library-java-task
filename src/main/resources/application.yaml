@@ -1,6 +1,9 @@
 spring:
   application:
     name: library
+  jackson:
+    deserialization:
+      accept-float-as-int: false
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/library}
     username: ${DB_USER:library}
