@@ -9,9 +9,9 @@ public interface AbstractRepository<E extends AbstractEntity<ID>, ID> {
 
     void save(E entity);
 
-    void delete(E entity);
+    boolean delete(E entity);
 
-    void deleteById(ID id);
+    boolean deleteById(ID id);
 
     Optional<E> findById(ID id);
 

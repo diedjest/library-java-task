@@ -1,7 +1,9 @@
 package ru.vsu.cs.uvarovdp.ui.command;
 
 import ru.vsu.cs.uvarovdp.domain.BookConstraints;
-import ru.vsu.cs.uvarovdp.ex.AppException;
+import ru.vsu.cs.uvarovdp.ex.ValidationException;
+import ru.vsu.cs.uvarovdp.ex.BusinessRuleException;
+import ru.vsu.cs.uvarovdp.ex.BusinessRuleType;
 import ru.vsu.cs.uvarovdp.service.LibraryService;
 
 import java.util.ArrayList;
@@ -51,7 +53,13 @@ public class BookInputReader {
         try {
             service.checkIsbnAvailable(isbn, excludeBookId);
             return true;
-        } catch (AppException e) {
+        } catch (ValidationException e) {
+            System.out.println("✗ Ошибка: " + e.getMessage());
+            return false;
+        } catch (BusinessRuleException e) {
+            if (e.getType() != BusinessRuleType.DUPLICATE_ISBN) {
+                throw e;
+            }
             System.out.println("✗ Ошибка: " + e.getMessage());
             return false;
         }

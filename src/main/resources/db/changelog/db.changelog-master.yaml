@@ -1,0 +1,13 @@
+databaseChangeLog:
+  - include:
+      file: db/changelog/changes/001-create-books.yaml
+  - include:
+      file: db/changelog/changes/002-create-book-genres.yaml
+  - include:
+      file: db/changelog/changes/003-seed-demo-books.yaml
+  - include:
+      file: db/changelog/changes/004-book-version.yaml
+  - include:
+      file: db/changelog/changes/005-book-integrity.yaml
+  - include:
+      file: db/changelog/changes/006-app-permissions.yaml

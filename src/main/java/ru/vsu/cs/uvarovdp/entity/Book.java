@@ -22,6 +22,7 @@ public class Book extends AbstractEntity<UUID> {
     private final List<String> genres = new ArrayList<>();
     private BookStatus status;
     private String borrowerName;
+    private long version = -1;
 
     public Book(String title, String author, String isbn, List<String> genres) {
         super(UUID.randomUUID());
@@ -56,22 +57,22 @@ public class Book extends AbstractEntity<UUID> {
     }
 
     public void setTitle(String title) {
-        this.title = title;
+        this.title = BookValidator.validateAndNormalize(title, author, isbn, genres).title();
         markAsUpdated();
     }
 
     public void setAuthor(String author) {
-        this.author = author;
+        this.author = BookValidator.validateAndNormalize(title, author, isbn, genres).author();
         markAsUpdated();
     }
 
     public void setIsbn(String isbn) {
-        this.isbn = isbn;
+        this.isbn = BookValidator.validateAndNormalize(title, author, isbn, genres).isbn();
         markAsUpdated();
     }
 
     public void setGenres(List<String> genres) {
-        List<String> newGenres = new ArrayList<>(genres);
+        List<String> newGenres = BookValidator.validateAndNormalize(title, author, isbn, genres).genres();
         this.genres.clear();
         this.genres.addAll(newGenres);
         markAsUpdated();
@@ -140,6 +141,18 @@ public class Book extends AbstractEntity<UUID> {
 
     public boolean isAvailable() {
         return this.status == BookStatus.AVAILABLE;
+    }
+
+    public long getVersion() {
+        return version;
+    }
+
+    /** Persistence metadata, assigned only after a successful commit or when loading a row. */
+    public void setVersion(long version) {
+        if (version < 0) {
+            throw new IllegalArgumentException("Version cannot be negative");
+        }
+        this.version = version;
     }
 
     @Override

@@ -35,6 +35,25 @@ import static org.mockito.Mockito.when;
 @DisplayName("Тестирование сервиса LibraryServiceImpl")
 class LibraryServiceImplTest {
 
+    @Test
+    void shouldRejectFormBasedOnAnOlderVersion() {
+        Book book = storedBook();
+        book.setVersion(2);
+        BookData stale = new BookData("Old form", book.getAuthor(), book.getIsbn(), book.getGenres(), 1L);
+        assertThrows(ru.vsu.cs.uvarovdp.ex.ConcurrentUpdateException.class,
+                () -> service.editBook(book.getId(), stale));
+        assertEquals("Чистый код", book.getTitle());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void shouldRejectDeleteWhenBookDisappearsAfterLookup() {
+        Book book = storedBook();
+        when(repository.deleteById(book.getId())).thenReturn(false);
+        when(repository.findById(book.getId())).thenReturn(java.util.Optional.of(book), java.util.Optional.empty());
+        assertThrows(NotFoundException.class, () -> service.deleteBook(book.getId()));
+    }
+
     private static final String RAW_ISBN = "978-5-4461-0960-9";
     private static final String ISBN = "9785446109609";
     private static final String OTHER_ISBN = "9785750200641";
@@ -282,6 +301,7 @@ class LibraryServiceImplTest {
     void shouldDeleteAvailableBook() {
         Book book = storedBook();
 
+        when(repository.deleteById(book.getId())).thenReturn(true);
         service.deleteBook(book.getId());
 
         verify(repository).deleteById(book.getId());
@@ -303,6 +323,7 @@ class LibraryServiceImplTest {
         Book book = storedBorrowedBook();
         service.returnBook(book.getId());
 
+        when(repository.deleteById(book.getId())).thenReturn(true);
         service.deleteBook(book.getId());
 
         verify(repository).deleteById(book.getId());

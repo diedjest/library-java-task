@@ -8,6 +8,9 @@ import java.util.UUID;
 
 public interface BookRepository extends AbstractRepository<Book, UUID> {
 
+    @Override
+    boolean deleteById(UUID id);
+
     List<Book> findByAuthorContaining(String query);
 
     Optional<Book> findByIsbn(String isbn);

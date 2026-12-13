@@ -1,0 +1,7 @@
+target/
+.git/
+.idea/
+*.zip
+.env
+.env.*
+*.pdf

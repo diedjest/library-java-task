@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: custom-changelog-test
+      author: test
+      changes:
+        - createTable:
+            tableName: custom_migration_probe
+            columns:
+              - column:
+                  name: id
+                  type: int
