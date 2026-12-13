@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#183c32">
+    <title>Каталог книг — Книжная полка</title>
+    <link rel="stylesheet" href="assets/catalog.css">
+    <script type="module" src="assets/catalog.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#catalog-heading">К каталогу</a>
+<div class="workspace">
+    <aside class="sidebar">
+        <div class="brand">
+            <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+            <div>
+                <strong>Книжная полка</strong>
+                <span>Домашняя библиотека</span>
+            </div>
+        </div>
+        <nav class="status-nav" aria-label="Статус книг">
+            <button type="button" class="nav-button" data-filter="all" aria-pressed="true">
+                <span class="nav-icon nav-icon--all" aria-hidden="true"></span>Все книги
+            </button>
+            <button type="button" class="nav-button" data-filter="AVAILABLE" aria-pressed="false">
+                <span class="nav-icon nav-icon--available" aria-hidden="true"></span>В наличии
+            </button>
+            <button type="button" class="nav-button" data-filter="BORROWED" aria-pressed="false">
+                <span class="nav-icon nav-icon--borrowed" aria-hidden="true"></span>Выданы
+            </button>
+        </nav>
+        <a class="api-link" href="swagger-ui/index.html">Документация API <span aria-hidden="true">↗</span></a>
+    </aside>
+
+    <main class="main">
+        <header class="topbar">
+            <span class="topbar-label">Библиотека <span aria-hidden="true">/</span> <strong>Каталог</strong></span>
+            <button id="add-book" class="button button--primary" type="button">
+                <span class="plus-icon" aria-hidden="true"></span>Добавить книгу
+            </button>
+        </header>
+
+        <section class="hero" aria-labelledby="page-title">
+            <div class="hero-content">
+                <h1 id="page-title">Каталог книг</h1>
+                <dl class="catalog-stats">
+                    <div><dt>В коллекции</dt><dd id="total-count">—</dd></div>
+                    <div><dt>В наличии</dt><dd id="available-count">—</dd></div>
+                    <div><dt>На руках</dt><dd id="borrowed-count">—</dd></div>
+                </dl>
+            </div>
+        </section>
+
+        <section class="catalog" aria-labelledby="catalog-heading">
+            <div class="catalog-header">
+                <div class="section-title">
+                    <h2 id="catalog-heading" tabindex="-1">Все книги</h2>
+                    <span id="result-count" class="result-count" hidden></span>
+                </div>
+                <form id="search-form" class="search-form" role="search" aria-label="Поиск книг">
+                    <div class="search-field">
+                        <label class="sr-only" for="search-query">Поисковый запрос</label>
+                        <span class="search-icon" aria-hidden="true"></span>
+                        <input id="search-query" type="search" placeholder="Имя или фамилия автора" autocomplete="off">
+                        <button id="clear-search" class="clear-search" type="button" aria-label="Очистить поиск" hidden>×</button>
+                        <label class="sr-only" for="search-mode">Критерий поиска</label>
+                        <select id="search-mode">
+                            <option value="author">По автору</option>
+                            <option value="isbn">По ISBN</option>
+                        </select>
+                    </div>
+                    <button class="button button--secondary" type="submit">Найти</button>
+                </form>
+            </div>
+
+            <div id="catalog-content" class="catalog-content" aria-busy="true">
+                <div id="list-heading" class="row-layout list-heading" aria-hidden="true" hidden>
+                    <span>Книга и автор</span><span>ISBN</span><span>Жанры</span><span>Статус</span><span></span>
+                </div>
+                <ul id="book-list" class="book-list" aria-label="Книги" hidden></ul>
+                <div id="catalog-state" class="catalog-state">
+                    <span id="catalog-state-icon" class="state-icon spinner" aria-hidden="true"></span>
+                    <h3 id="catalog-state-title">Загружаем книги…</h3>
+                    <p id="catalog-state-message" hidden></p>
+                    <button id="catalog-state-action" class="button button--secondary" type="button" hidden></button>
+                </div>
+            </div>
+            <p id="catalog-announcement" class="sr-only" role="status"></p>
+        </section>
+    </main>
+</div>
+
+<template id="book-row">
+    <li class="row-layout book-row">
+        <div class="book-identity">
+            <span class="book-spine" aria-hidden="true"></span>
+            <div class="book-name">
+                <button class="book-title" type="button"></button>
+                <p class="book-author"></p>
+            </div>
+        </div>
+        <span class="book-isbn"></span>
+        <ul class="genre-list" aria-label="Жанры"></ul>
+        <span class="book-status"></span>
+        <span class="row-arrow" aria-hidden="true">›</span>
+    </li>
+</template>
+
+<dialog id="book-dialog" class="dialog" aria-labelledby="book-dialog-title">
+    <div class="dialog-panel">
+        <header class="dialog-header">
+            <h2 id="book-dialog-title">Карточка книги</h2>
+            <button class="icon-button" type="button" data-close aria-label="Закрыть карточку">×</button>
+        </header>
+        <p id="book-dialog-state" class="dialog-state" role="status"></p>
+        <button id="retry-book" class="button button--secondary" type="button" hidden>Повторить загрузку</button>
+        <div id="book-details" hidden>
+            <p id="book-feedback" class="detail-feedback" role="status" hidden></p>
+            <div class="detail-identity">
+                <span id="detail-spine" class="book-spine book-spine--large" aria-hidden="true"></span>
+                <div>
+                    <h3 id="detail-title"></h3>
+                    <p id="detail-author" class="book-author"></p>
+                </div>
+            </div>
+            <dl class="detail-facts">
+                <div><dt>ISBN</dt><dd id="detail-isbn" class="book-isbn"></dd></div>
+                <div><dt>Статус</dt><dd id="detail-status" class="book-status"></dd></div>
+                <div id="detail-borrower-row" hidden><dt>Читатель</dt><dd id="detail-borrower"></dd></div>
+            </dl>
+            <div class="detail-genres">
+                <div>
+                    <h4 id="detail-genres-title">Жанры</h4>
+                    <ul id="detail-genres" class="genre-list" aria-labelledby="detail-genres-title"></ul>
+                </div>
+                <button id="add-genre" class="button button--secondary button--compact" type="button">Добавить жанр</button>
+            </div>
+            <p id="detail-genre-limit" class="field-hint" hidden>У книги уже три жанра. Их можно изменить при редактировании.</p>
+            <footer class="dialog-actions detail-actions">
+                <button id="delete-book" class="button button--text-danger" type="button">Удалить</button>
+                <button id="edit-book" class="button button--secondary" type="button">Редактировать</button>
+                <button id="change-loan" class="button button--primary" type="button"></button>
+            </footer>
+        </div>
+    </div>
+</dialog>
+
+<dialog id="editor-dialog" class="dialog" aria-labelledby="editor-title">
+    <form id="editor-form" class="dialog-panel" novalidate>
+        <header class="dialog-header">
+            <h2 id="editor-title"></h2>
+            <button class="icon-button" type="button" data-close aria-label="Закрыть форму">×</button>
+        </header>
+        <div class="form-grid">
+            <div class="field field--wide">
+                <label for="editor-book-title">Название</label>
+                <input id="editor-book-title" name="title" required aria-describedby="title-error" autofocus>
+                <p id="title-error" class="field-error" hidden></p>
+            </div>
+            <div class="field">
+                <label for="editor-author">Автор</label>
+                <input id="editor-author" name="author" required aria-describedby="author-error">
+                <p id="author-error" class="field-error" hidden></p>
+            </div>
+            <div class="field">
+                <label for="editor-isbn">ISBN</label>
+                <input id="editor-isbn" name="isbn" required aria-describedby="isbn-hint isbn-error" autocomplete="off">
+                <p id="isbn-hint" class="field-hint">ISBN-10 или ISBN-13</p>
+                <p id="isbn-error" class="field-error" hidden></p>
+            </div>
+            <fieldset class="field field--wide genre-fields">
+                <legend>Жанры</legend>
+                <div class="genre-inputs">
+                    <input name="genres" aria-label="Первый жанр" placeholder="Жанр 1" aria-describedby="genres-hint genres-error">
+                    <input name="genres" aria-label="Второй жанр" placeholder="Жанр 2" aria-describedby="genres-hint genres-error">
+                    <input name="genres" aria-label="Третий жанр" placeholder="Жанр 3" aria-describedby="genres-hint genres-error">
+                </div>
+                <p id="genres-hint" class="field-hint">От одного до трёх жанров</p>
+                <p id="genres-error" class="field-error" hidden></p>
+            </fieldset>
+        </div>
+        <p id="editor-error" class="form-error" role="alert" hidden></p>
+        <button id="reload-editor" class="button button--secondary" type="button" hidden>Заменить черновик актуальными данными</button>
+        <footer class="dialog-actions">
+            <button class="button button--secondary" type="button" data-close>Отмена</button>
+            <button id="save-book" class="button button--primary" type="submit">Сохранить</button>
+        </footer>
+    </form>
+</dialog>
+
+<dialog id="action-dialog" class="dialog dialogue-action" aria-labelledby="action-title" aria-describedby="action-description">
+    <form id="action-form" class="dialog-panel" novalidate>
+        <header class="dialog-header">
+            <h2 id="action-title"></h2>
+            <button class="icon-button" type="button" data-close aria-label="Закрыть действие">×</button>
+        </header>
+        <p id="action-description" class="action-description"></p>
+        <div id="action-field" class="field" hidden>
+            <label id="action-label" for="action-value"></label>
+            <input id="action-value" aria-describedby="action-field-error">
+            <p id="action-field-error" class="field-error" hidden></p>
+        </div>
+        <p id="action-error" class="form-error" role="alert" hidden></p>
+        <button id="reload-action-book" class="button button--secondary" type="button" hidden>Обновить карточку</button>
+        <footer class="dialog-actions">
+            <button class="button button--secondary" type="button" data-close>Отмена</button>
+            <button id="submit-action" class="button button--primary" type="submit"></button>
+        </footer>
+    </form>
+</dialog>
+
+<div id="notification" class="notification" role="status" hidden></div>
+</body>
+</html>
