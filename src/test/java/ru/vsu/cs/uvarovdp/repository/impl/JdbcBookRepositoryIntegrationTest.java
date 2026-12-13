@@ -1,14 +1,14 @@
 package ru.vsu.cs.uvarovdp.repository.impl;
 
+import liquibase.integration.spring.SpringLiquibase;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.postgresql.ds.PGSimpleDataSource;
-import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import ru.vsu.cs.uvarovdp.db.DatabaseMigrator;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import ru.vsu.cs.uvarovdp.entity.Book;
 import ru.vsu.cs.uvarovdp.entity.BookStatus;
 import ru.vsu.cs.uvarovdp.ex.RepositoryException;
@@ -149,20 +149,23 @@ class JdbcBookRepositoryIntegrationTest {
     }
 
     @Container
-    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16");
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16");
 
     private static DataSource dataSource;
 
     private JdbcBookRepository repository;
 
     @BeforeAll
-    static void migrateDatabase() {
+    static void migrateDatabase() throws Exception {
         PGSimpleDataSource source = new PGSimpleDataSource();
         source.setUrl(POSTGRES.getJdbcUrl());
         source.setUser(POSTGRES.getUsername());
         source.setPassword(POSTGRES.getPassword());
         dataSource = source;
-        new DatabaseMigrator(dataSource, "db/changelog/db.changelog-master.yaml").migrate();
+        SpringLiquibase liquibase = new SpringLiquibase();
+        liquibase.setDataSource(dataSource);
+        liquibase.setChangeLog("classpath:db/changelog/db.changelog-master.yaml");
+        liquibase.afterPropertiesSet();
     }
 
     @BeforeEach

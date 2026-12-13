@@ -1,15 +1,20 @@
 package ru.vsu.cs.uvarovdp.db;
 
-import org.junit.jupiter.api.BeforeAll;
+import liquibase.integration.spring.SpringLiquibase;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.postgresql.ds.PGSimpleDataSource;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import ru.vsu.cs.uvarovdp.entity.Book;
 import ru.vsu.cs.uvarovdp.entity.BookStatus;
 import ru.vsu.cs.uvarovdp.repository.impl.JdbcBookRepository;
+import ru.vsu.cs.uvarovdp.service.LibraryService;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
@@ -24,11 +29,30 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @Testcontainers(disabledWithoutDocker = true)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @DisplayName("Тестирование миграций Liquibase на PostgreSQL")
 class DatabaseMigratorIntegrationTest {
 
+    private static final String MASTER_CHANGELOG = "db/changelog/db.changelog-master.yaml";
+
+    @Container
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16");
+
+    @Autowired
+    private DataSource dataSource;
+
+    @Autowired
+    private LibraryService libraryService;
+
+    @DynamicPropertySource
+    static void databaseProperties(DynamicPropertyRegistry registry) {
+        registry.add("DB_URL", POSTGRES::getJdbcUrl);
+        registry.add("DB_USER", POSTGRES::getUsername);
+        registry.add("DB_PASSWORD", POSTGRES::getPassword);
+    }
+
     @Test
-    void shouldUpgradeExistingCatalogueWithoutLosingData() throws SQLException {
+    void shouldUpgradeExistingCatalogueWithoutLosingData() throws Exception {
         execute("CREATE SCHEMA upgrade_test");
         PGSimpleDataSource upgrade = new PGSimpleDataSource();
         upgrade.setUrl(POSTGRES.getJdbcUrl());
@@ -36,8 +60,8 @@ class DatabaseMigratorIntegrationTest {
         upgrade.setPassword(POSTGRES.getPassword());
         upgrade.setCurrentSchema("upgrade_test");
         try {
-            new DatabaseMigrator(upgrade, "db/legacy-changelog.yaml").migrate();
-            new DatabaseMigrator(upgrade, "db/changelog/db.changelog-master.yaml").migrate();
+            migrate(upgrade, "db/legacy-changelog.yaml");
+            migrate(upgrade, MASTER_CHANGELOG);
             JdbcBookRepository repository = new JdbcBookRepository(upgrade);
             assertEquals(4, repository.findAll().size());
             Book book = repository.findAll().getFirst();
@@ -85,8 +109,8 @@ class DatabaseMigratorIntegrationTest {
     }
 
     @Test
-    void shouldUseExplicitChangelogPath() throws SQLException {
-        new DatabaseMigrator(dataSource, "db/custom-changelog.yaml").migrate();
+    void shouldUseExplicitChangelogPath() throws Exception {
+        migrate(dataSource, "db/custom-changelog.yaml");
         try (Connection connection = dataSource.getConnection();
              Statement statement = connection.createStatement();
              var rows = statement.executeQuery("SELECT count(*) FROM custom_migration_probe")) {
@@ -101,19 +125,11 @@ class DatabaseMigratorIntegrationTest {
         }
     }
 
-    @Container
-    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16");
-
-    private static DataSource dataSource;
-
-    @BeforeAll
-    static void migrateDatabase() {
-        PGSimpleDataSource source = new PGSimpleDataSource();
-        source.setUrl(POSTGRES.getJdbcUrl());
-        source.setUser(POSTGRES.getUsername());
-        source.setPassword(POSTGRES.getPassword());
-        dataSource = source;
-        new DatabaseMigrator(dataSource, "db/changelog/db.changelog-master.yaml").migrate();
+    private static void migrate(DataSource source, String changelog) throws Exception {
+        SpringLiquibase liquibase = new SpringLiquibase();
+        liquibase.setDataSource(source);
+        liquibase.setChangeLog("classpath:" + changelog);
+        liquibase.afterPropertiesSet();
     }
 
     private int count(String sql) throws SQLException {
@@ -140,9 +156,8 @@ class DatabaseMigratorIntegrationTest {
 
     @Test
     @DisplayName("Повторный запуск миграций ничего не меняет")
-    void shouldBeIdempotent() throws SQLException {
-        new DatabaseMigrator(dataSource, "db/changelog/db.changelog-master.yaml").migrate();
-        new DatabaseMigrator(dataSource, "db/changelog/db.changelog-master.yaml").migrate();
+    void shouldBeIdempotent() throws Exception {
+        migrate(dataSource, MASTER_CHANGELOG);
 
         assertEquals(6, count("SELECT count(*) FROM databasechangelog"));
         assertEquals(4, count("SELECT count(*) FROM books"));
@@ -151,6 +166,7 @@ class DatabaseMigratorIntegrationTest {
     @Test
     @DisplayName("Демонстрационные данные: 4 книги и 11 жанров, одна книга выдана")
     void shouldSeedDemoBooks() throws SQLException {
+        assertEquals(4, libraryService.getAllBooks().size());
         assertEquals(4, count("SELECT count(*) FROM books"));
         assertEquals(11, count("SELECT count(*) FROM book_genres"));
         assertEquals(1, count("SELECT count(*) FROM books WHERE status = 'BORROWED' AND borrower_name = 'Алексей Смирнов'"));

@@ -40,8 +40,8 @@ public class LibraryServiceImpl implements LibraryService {
     @Override
     public Book editBook(UUID bookId, BookData data) {
         Book book = getBookOrThrow(bookId);
-        if (data.expectedVersion() != null && data.expectedVersion() != book.getVersion()) {
-            throw new ConcurrentUpdateException();
+        if (data.expectedVersion() != null) {
+            requireVersion(book, data.expectedVersion());
         }
         checkIsbnAvailable(data.isbn(), bookId);
         String normalizedIsbn = isbnValidator.normalize(data.isbn());
@@ -87,8 +87,9 @@ public class LibraryServiceImpl implements LibraryService {
     }
 
     @Override
-    public Book returnBook(UUID bookId) {
+    public Book returnBook(UUID bookId, long expectedVersion) {
         Book book = getBookOrThrow(bookId);
+        requireVersion(book, expectedVersion);
         book.giveBack();
         bookRepository.save(book);
         return book;
@@ -130,6 +131,12 @@ public class LibraryServiceImpl implements LibraryService {
         }
         return bookRepository.findById(bookId)
                 .orElseThrow(() -> new NotFoundException("Книга с ID " + bookId + " не найдена"));
+    }
+
+    private static void requireVersion(Book book, long expectedVersion) {
+        if (book.getVersion() != expectedVersion) {
+            throw new ConcurrentUpdateException();
+        }
     }
 
     private String normalizeAndValidateIsbn(String isbn) {
