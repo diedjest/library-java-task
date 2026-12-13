@@ -95,15 +95,34 @@ class BookApiIntegrationTest {
         expectProblem(client.delete().uri(path).exchange(), 409, "DELETE_BORROWED_BOOK");
         expectProblem(post(path + "/borrow", Map.of("borrowerName", "Иван")), 409, "BOOK_NOT_AVAILABLE");
 
-        client.post().uri(path + "/return").exchange()
+        post(path + "/return", Map.of("version", 3))
                 .expectStatus().isOk()
                 .expectBody().jsonPath("$.status").isEqualTo("AVAILABLE")
                 .jsonPath("$.borrowerName").isEmpty()
                 .jsonPath("$.version").isEqualTo(4);
-        expectProblem(client.post().uri(path + "/return").exchange(), 409, "BOOK_NOT_BORROWED");
+        expectProblem(post(path + "/return", Map.of("version", 4)), 409, "BOOK_NOT_BORROWED");
 
         client.delete().uri(path).exchange().expectStatus().isNoContent().expectBody().isEmpty();
         expectProblem(client.get().uri(path).exchange(), 404, "BOOK_NOT_FOUND");
+    }
+
+    @Test
+    void staleReturnDoesNotCloseNewLoan() {
+        String path = createBook("9785041166496");
+
+        post(path + "/borrow", Map.of("borrowerName", "Анна")).expectStatus().isOk()
+                .expectBody().jsonPath("$.version").isEqualTo(1);
+        post(path + "/return", Map.of("version", 1)).expectStatus().isOk();
+        post(path + "/borrow", Map.of("borrowerName", "Иван")).expectStatus().isOk()
+                .expectBody().jsonPath("$.version").isEqualTo(3);
+
+        expectProblem(post(path + "/return", Map.of("version", 1)), 409, "CONCURRENT_UPDATE");
+        expectProblem(post(path + "/return", Map.of()), 400, "VALIDATION_FAILED");
+
+        client.get().uri(path).exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.status").isEqualTo("BORROWED")
+                .jsonPath("$.borrowerName").isEqualTo("Иван")
+                .jsonPath("$.version").isEqualTo(3);
     }
 
     @Test

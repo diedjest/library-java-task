@@ -67,14 +67,14 @@ public interface LibraryService {
     Book borrowBook(UUID bookId, String borrowerName);
 
     /**
-     * Принимает выданную книгу обратно в библиотеку.
+     * Принимает выданную книгу обратно в библиотеку с проверкой версии.
      *
      * @param bookId идентификатор книги
      * @return обновлённая книга
      * @throws NotFoundException     если книга с указанным ID не найдена
      * @throws BusinessRuleException если книга не числится выданной
      */
-    Book returnBook(UUID bookId);
+    Book returnBook(UUID bookId, long expectedVersion);
 
     /**
      * Возвращает книгу по её уникальному идентификатору.

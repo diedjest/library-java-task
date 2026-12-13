@@ -74,8 +74,8 @@ export const libraryApi = {
     borrow(id, borrowerName) {
         return request(bookUrl(id, "borrow"), { method: "POST", data: { borrowerName } });
     },
-    returnBook(id) {
-        return request(bookUrl(id, "return"), { method: "POST" });
+    returnBook(id, version) {
+        return request(bookUrl(id, "return"), { method: "POST", data: { version } });
     },
     remove(id) {
         return request(bookUrl(id), { method: "DELETE" });

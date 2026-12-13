@@ -321,7 +321,7 @@ class LibraryServiceImplTest {
     @DisplayName("deleteBook успешно удаляет книгу после ее возврата")
     void shouldDeleteBookAfterItIsReturned() {
         Book book = storedBorrowedBook();
-        service.returnBook(book.getId());
+        service.returnBook(book.getId(), book.getVersion());
 
         when(repository.deleteById(book.getId())).thenReturn(true);
         service.deleteBook(book.getId());
@@ -448,7 +448,7 @@ class LibraryServiceImplTest {
     void shouldReturnBookSuccessfully() {
         Book book = storedBorrowedBook();
 
-        Book returned = service.returnBook(book.getId());
+        Book returned = service.returnBook(book.getId(), book.getVersion());
 
         assertEquals(BookStatus.AVAILABLE, returned.getStatus());
         assertNull(returned.getBorrowerName());
@@ -460,7 +460,8 @@ class LibraryServiceImplTest {
     void shouldThrowBusinessRuleExceptionWhenReturningAvailableBook() {
         Book book = storedBook();
 
-        BusinessRuleException ex = assertThrows(BusinessRuleException.class, () -> service.returnBook(book.getId()));
+        BusinessRuleException ex = assertThrows(BusinessRuleException.class,
+                () -> service.returnBook(book.getId(), book.getVersion()));
         assertEquals("Книгу нельзя вернуть: текущий статус — В наличии", ex.getMessage());
         verify(repository, never()).save(any());
     }
@@ -470,7 +471,7 @@ class LibraryServiceImplTest {
     void shouldThrowNotFoundExceptionWhenReturningNonExistingBook() {
         UUID unknownId = UUID.randomUUID();
 
-        NotFoundException ex = assertThrows(NotFoundException.class, () -> service.returnBook(unknownId));
+        NotFoundException ex = assertThrows(NotFoundException.class, () -> service.returnBook(unknownId, 0));
         assertEquals("Книга с ID " + unknownId + " не найдена", ex.getMessage());
     }
 

@@ -24,6 +24,7 @@ import ru.vsu.cs.uvarovdp.web.dto.AddGenreRequest;
 import ru.vsu.cs.uvarovdp.web.dto.BookResponse;
 import ru.vsu.cs.uvarovdp.web.dto.BorrowBookRequest;
 import ru.vsu.cs.uvarovdp.web.dto.CreateBookRequest;
+import ru.vsu.cs.uvarovdp.web.dto.ReturnBookRequest;
 import ru.vsu.cs.uvarovdp.web.dto.UpdateBookRequest;
 
 import java.net.URI;
@@ -96,9 +97,9 @@ class BookController {
         return BookResponse.from(libraryService.borrowBook(id, request.borrowerName()));
     }
 
-    @PostMapping("/{id}/return")
-    @Operation(summary = "Принять книгу обратно")
-    BookResponse returnBook(@PathVariable UUID id) {
-        return BookResponse.from(libraryService.returnBook(id));
+    @PostMapping(path = "/{id}/return", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Принять книгу обратно", description = "Передайте версию книги из открытой карточки")
+    BookResponse returnBook(@PathVariable UUID id, @Valid @RequestBody ReturnBookRequest request) {
+        return BookResponse.from(libraryService.returnBook(id, request.version()));
     }
 }

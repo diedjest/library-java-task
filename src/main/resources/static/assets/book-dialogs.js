@@ -12,7 +12,7 @@ const actions = {
         required: "Введите название жанра.",
         button: "Добавить",
         success: "Жанр добавлен",
-        run: libraryApi.addGenre
+        run: ({ id }, genre) => libraryApi.addGenre(id, genre)
     },
     borrow: {
         title: "Выдать книгу",
@@ -21,20 +21,20 @@ const actions = {
         required: "Введите имя читателя.",
         button: "Выдать",
         success: "Книга выдана",
-        run: libraryApi.borrow
+        run: ({ id }, borrowerName) => libraryApi.borrow(id, borrowerName)
     },
     return: {
         title: "Принять книгу обратно",
         button: "Принять обратно",
         success: "Книга возвращена",
-        run: libraryApi.returnBook
+        run: ({ id, version }) => libraryApi.returnBook(id, version)
     },
     delete: {
         title: "Удалить книгу?",
         button: "Удалить книгу",
         success: "Книга удалена",
         danger: true,
-        run: libraryApi.remove
+        run: ({ id }) => libraryApi.remove(id)
     }
 };
 
@@ -344,7 +344,7 @@ export function createBookDialogs(onChange) {
 
         setBusy(actionForm, true);
         try {
-            const book = await action.run(activeBook.id, value);
+            const book = await action.run(activeBook, value);
             actionDialog.close();
             if (book) {
                 renderBook(book, action.success);
